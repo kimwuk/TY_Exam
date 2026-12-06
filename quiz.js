@@ -2,6 +2,7 @@ const quiz = document.querySelector('#quiz');
 const entries = [...words, ...idioms];
 const byReading = new Map(entries.map(entry => [entry[2], entry]));
 const levels = ['하', '중', '상'];
+const roundLimit = 10;
 const sessions = Object.fromEntries(['hanja', 'science'].map(name => [name, {
   name, round: 0, questions: [], answers: [], seen: new Map(), restore: null,
 }]));
@@ -78,8 +79,7 @@ function makeSet() {
 function updateProgress() {
   const { round, answers, questions } = session;
   const correct = answers.filter(answer => answer.correct).length;
-  document.querySelector('#set-title').textContent = session.name === 'science'
-    ? `${round} / ${scienceRoundCount}회차` : `${round}회차`;
+  document.querySelector('#set-title').textContent = `${round} / ${roundLimit}회차`;
   const progress = document.querySelector('#progress');
   progress.max = questions.length;
   progress.value = answers.length;
@@ -200,7 +200,8 @@ function showQuestion(index, focus = true, draft = '') {
 
 function showResults(stopped = false, focus = true) {
   const { round, answers, questions } = session;
-  const finished = session.name === 'science' && round === scienceRoundCount;
+  const finished = round === roundLimit;
+  const subject = session.name === 'science' ? '과학' : '한자';
   session.restore = () => showResults(stopped, false);
   const correct = answers.filter(answer => answer.correct).length;
   const missed = answers.filter(answer => !answer.correct);
@@ -214,7 +215,7 @@ function showResults(stopped = false, focus = true) {
     ${missed.length ? `<details class="review"><summary>틀린 문제 복습 (${missed.length})</summary>
       <ol>${missed.map(({ q, choice }) => `<li><strong>${q.clue}</strong> · ${q.prompt}<br>
       내 답: ${escapeAnswer(choice)}<br>${q.type === 'essay' ? '모범 답안' : '정답'}: ${q.correct}<br>${q.explanation}</li>`).join('')}</ol></details>` : ''}
-    <p>${finished ? '과학 10회차를 모두 마쳤습니다.' : stopped ? '이번 연습을 마쳤습니다.' : `새로운 문제 ${questions.length}개로 다음 회차를 풀까요?`}</p>
+    <p>${finished ? `${subject} ${roundLimit}회차를 모두 마쳤습니다.` : stopped ? '이번 연습을 마쳤습니다.' : `새로운 문제 ${questions.length}개로 다음 회차를 풀까요?`}</p>
     <div class="actions">
       ${stopped || finished ? '' : '<button class="secondary" id="stop">여기서 마치기</button>'}
       ${finished ? '' : '<button id="next-set">다음 세트 풀기</button>'}
@@ -226,7 +227,7 @@ function showResults(stopped = false, focus = true) {
 
 function startRound(focus = true) {
   const science = session.name === 'science';
-  if (science && session.round >= scienceRoundCount) return;
+  if (session.round >= roundLimit) return;
   session.round++;
   session.questions = science ? makeScienceSet(session.round - 1) : makeSet();
   if (!science) session.questions.forEach(q => session.seen.set(q.id, session.round));

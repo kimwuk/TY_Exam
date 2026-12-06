@@ -1,5 +1,3 @@
-const scienceRoundCount = 10;
-
 const electricityConcepts = [
   ['대전', '물체가 전하를 띠게 되는 현상'],
   ['전자', '물체를 마찰할 때 한 물체에서 다른 물체로 옮겨 갈 수 있는 음전하를 띤 입자'],
