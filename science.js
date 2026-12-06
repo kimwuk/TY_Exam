@@ -295,3 +295,62 @@ function makeScienceSet(index) {
     ...scienceWritten(index),
   ];
 }
+
+function scienceExplanationGraphic(question) {
+  const { kind, prompt } = question;
+  let caption;
+  let drawing;
+  if (kind === '실험 자료 해석' || kind === '옴의 법칙') {
+    caption = '저항이 일정하면 전압이 커질수록 전류도 같은 비율로 커집니다.';
+    drawing = `<path d="M65 24 V113 H302 M65 113 L275 34" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M135 113 V87 H65 M205 113 V61 H65 M275 113 V34 H65" fill="none" stroke="#799388" stroke-dasharray="4 4"/>
+      <circle cx="135" cy="87" r="4"/><circle cx="205" cy="61" r="4"/><circle cx="275" cy="34" r="4"/>
+      <text x="38" y="19">전류 (A)</text><text x="239" y="136">전압 (V)</text><text x="48" y="128">0</text>`;
+  } else if (['저항의 연결', '병렬 회로', '복합 회로'].includes(kind)) {
+    const series = kind === '저항의 연결';
+    const mixed = kind === '복합 회로';
+    caption = series ? '직렬은 전류가 한 길로 흐르고 저항을 더합니다.'
+      : mixed ? '나란한 가지의 합성 저항을 먼저 구하고 직렬 저항을 더합니다.'
+        : '병렬은 각 가지의 전압이 같고 가지 전류를 더하면 전체 전류입니다.';
+    drawing = series
+      ? `<path d="M30 67 H330" stroke="currentColor" stroke-width="2"/>
+         <rect x="83" y="48" width="68" height="38" rx="4"/><rect x="206" y="48" width="68" height="38" rx="4"/>
+         <text x="103" y="72">저항</text><text x="226" y="72">저항</text><text x="118" y="120">한 경로 · 전류 같음</text>`
+      : `<path d="M20 65 H55 M55 32 V98 M55 32 H221 V98 H55 M221 65 H337" fill="none" stroke="currentColor" stroke-width="2"/>
+         <rect x="106" y="16" width="65" height="32" rx="4"/><rect x="106" y="82" width="65" height="32" rx="4"/>
+         <text x="125" y="37">저항</text><text x="125" y="103">저항</text>
+         ${mixed ? '<rect x="255" y="49" width="65" height="32" rx="4"/><text x="274" y="70">저항</text>' : ''}
+         <text x="78" y="137">두 가지 · 양 끝 전압 같음</text>`;
+  } else if (kind.startsWith('우주 팽창') || /풍선 표면의 점/.test(prompt)) {
+    caption = '점은 은하를 나타냅니다. 모형이 팽창하면 점 사이 간격이 커집니다.';
+    drawing = `<text x="56" y="24">팽창 전</text><text x="244" y="24">팽창 후</text>
+      <path d="M45 69 H115 M204 69 H330 M48 93 V102 H112 V93 M207 93 V102 H327 V93" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="45" cy="69" r="6"/><circle cx="115" cy="69" r="6"/>
+      <circle cx="204" cy="69" r="6"/><circle cx="330" cy="69" r="6"/>
+      <text x="58" y="124">짧은 간격</text><text x="239" y="124">긴 간격</text>`;
+  } else if (kind === '정전기 실험') {
+    caption = '같은 부호의 막대를 가까이 대면 금속박이 더 벌어지고, 다른 부호라면 처음에 오므라듭니다.';
+    drawing = `<text x="37" y="25">같은 부호</text><text x="223" y="25">다른 부호</text>
+      <path d="M50 49 H102 M76 49 V76 M76 76 L43 109 M76 76 L109 109 M243 49 H295 M269 49 V76 M269 76 L259 109 M269 76 L279 109"
+        fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      <text x="39" y="137">더 벌어짐</text><text x="227" y="137">오므라듦</text>`;
+  } else if (kind === '성단 자료 해석') {
+    caption = '산개 성단은 별이 성기고, 구상 성단은 별이 둥글고 빽빽합니다.';
+    const dots = positions => positions.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('');
+    drawing = `<text x="47" y="130">산개 성단</text><text x="236" y="130">구상 성단</text>
+      ${dots([[36,40],[84,24],[122,46],[55,76],[102,102],[79,58],[28,89],[129,79]])}
+      ${dots([[260,28],[275,30],[251,40],[269,42],[285,43],[238,52],[253,54],[266,53],[279,54],[294,56],
+        [241,66],[255,67],[268,65],[282,67],[298,67],[247,79],[258,76],[272,79],[284,78],[292,85],
+        [255,90],[267,94],[279,91],[271,104]])}`;
+  } else if (kind === '전동기 실험') {
+    caption = '전류 방향이나 자기장 방향 중 하나만 바꾸면 힘의 방향이 뒤집힙니다. 둘 다 바꾸면 처음과 같습니다.';
+    drawing = `<rect x="15" y="25" width="144" height="42" rx="8"/><text x="34" y="51">전류 방향 반전</text>
+      <rect x="200" y="25" width="144" height="42" rx="8"/><text x="216" y="51">자기장 방향 반전</text>
+      <path d="M87 67 V79 H273 V67 M180 79 V94" fill="none" stroke="currentColor" stroke-width="2"/>
+      <text x="116" y="116">힘의 방향은 그대로</text>`;
+  } else {
+    return '';
+  }
+  return `<figure class="explanation-figure"><svg viewBox="0 0 360 148" aria-hidden="true" focusable="false">${drawing}</svg>
+    <figcaption>${caption}</figcaption></figure>`;
+}

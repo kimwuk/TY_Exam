@@ -4,7 +4,8 @@ const byReading = new Map(entries.map(entry => [entry[2], entry]));
 const levels = ['하', '중', '상'];
 const roundLimit = 10;
 const sessions = Object.fromEntries(['hanja', 'science'].map(name => [name, {
-  name, round: 0, questions: [], answers: [], seen: new Map(), restore: null,
+  name, round: 0, setNumber: null, remainingSets: shuffled(Array.from({ length: roundLimit }, (_, i) => i + 1)),
+  questions: [], answers: [], restore: null,
 }]));
 let session = sessions.hanja;
 
@@ -55,31 +56,32 @@ function comparisonQuestion([clue, reading, explanation, distinction], index) {
   };
 }
 
-function take(pool, count) {
-  return shuffled(pool).sort((a, b) => (session.seen.get(a.id) ?? 0) - (session.seen.get(b.id) ?? 0)).slice(0, count);
+function take(pool, count, setIndex) {
+  return Array.from({ length: count }, (_, i) => pool[(setIndex * count + i) % pool.length]);
 }
 
-function makeSet() {
+function makeSet(setIndex) {
   const easy = shuffled([
-    ...take(words.map(entry => meaningQuestion(entry, words)), 3),
-    ...take(idioms.map(entry => meaningQuestion(entry, idioms)), 3),
+    ...take(words.map(entry => meaningQuestion(entry, words)), 3, setIndex),
+    ...take(idioms.map(entry => meaningQuestion(entry, idioms)), 3, setIndex),
   ]);
   const medium = shuffled([
-    ...take(words.map(entry => contextQuestion(entry, words)), 4),
-    ...take(idioms.map(entry => contextQuestion(entry, idioms)), 4),
+    ...take(words.map(entry => contextQuestion(entry, words)), 4, setIndex),
+    ...take(idioms.map(entry => contextQuestion(entry, idioms)), 4, setIndex),
   ]);
   const comparisonsForSet = comparisons.map(comparisonQuestion);
   const hard = shuffled([
-    ...take(comparisonsForSet.slice(0, 14), 4),
-    ...take(comparisonsForSet.slice(14), 2),
+    ...take(comparisonsForSet.slice(0, 14), 4, setIndex),
+    ...take(comparisonsForSet.slice(14), 2, setIndex),
   ]);
   return [...easy, ...medium, ...hard];
 }
 
 function updateProgress() {
-  const { round, answers, questions } = session;
+  const { round, setNumber, answers, questions } = session;
   const correct = answers.filter(answer => answer.correct).length;
-  document.querySelector('#set-title').textContent = `${round} / ${roundLimit}회차`;
+  document.querySelector('#set-title').textContent = `${setNumber}세트`;
+  document.querySelector('#round-order').textContent = `이번 연습 ${round} / ${roundLimit}회차`;
   const progress = document.querySelector('#progress');
   progress.max = questions.length;
   progress.value = answers.length;
@@ -148,7 +150,8 @@ function showQuestion(index, focus = true, draft = '') {
     submit.hidden = true;
     const heading = correct === null ? '모범 답안과 비교해 보세요' : correct ? '정답입니다' : '오답입니다';
     feedback.innerHTML = `<strong>${heading}</strong>${written ? `<p>${essay ? '모범 답안' : '정답'} · ${q.correct}</p>` : ''}
-      <p>${q.explanation}</p>
+      <p class="explanation">${q.explanation}</p>
+      ${scienceExplanationGraphic(q)}
       ${correct === null ? '<div class="actions"><button class="secondary" type="button" data-assess="false">핵심이 빠졌어요</button><button type="button" data-assess="true">핵심을 모두 썼어요</button></div>' : ''}
       ${q.source ? `<a href="${q.source}" target="_blank" rel="noopener noreferrer">뉴스 출처 보기</a>` : ''}`;
     feedback.hidden = false;
@@ -199,14 +202,14 @@ function showQuestion(index, focus = true, draft = '') {
 }
 
 function showResults(stopped = false, focus = true) {
-  const { round, answers, questions } = session;
+  const { round, setNumber, answers, questions } = session;
   const finished = round === roundLimit;
   const subject = session.name === 'science' ? '과학' : '한자';
   session.restore = () => showResults(stopped, false);
   const correct = answers.filter(answer => answer.correct).length;
   const missed = answers.filter(answer => !answer.correct);
   quiz.innerHTML = `
-    <h2 class="prompt" tabindex="-1">${round}회차 결과</h2>
+    <h2 class="prompt" tabindex="-1">${setNumber}세트 결과</h2>
     <p><strong>${Math.round(correct * 100 / questions.length)}점</strong> · ${questions.length}문제 중 ${correct}문제 정답${session.name === 'science' ? ' (서술형 자기 채점 포함)' : ''}</p>
     <div class="results">${levels.map(level => {
       const group = answers.filter(({ q }) => q.level === level);
@@ -214,7 +217,8 @@ function showResults(stopped = false, focus = true) {
     }).join('')}</div>
     ${missed.length ? `<details class="review"><summary>틀린 문제 복습 (${missed.length})</summary>
       <ol>${missed.map(({ q, choice }) => `<li><strong>${q.clue}</strong> · ${q.prompt}<br>
-      내 답: ${escapeAnswer(choice)}<br>${q.type === 'essay' ? '모범 답안' : '정답'}: ${q.correct}<br>${q.explanation}</li>`).join('')}</ol></details>` : ''}
+      내 답: ${escapeAnswer(choice)}<br>${q.type === 'essay' ? '모범 답안' : '정답'}: ${q.correct}
+      <p class="explanation">${q.explanation}</p>${scienceExplanationGraphic(q)}</li>`).join('')}</ol></details>` : ''}
     <p>${finished ? `${subject} ${roundLimit}회차를 모두 마쳤습니다.` : stopped ? '이번 연습을 마쳤습니다.' : `새로운 문제 ${questions.length}개로 다음 회차를 풀까요?`}</p>
     <div class="actions">
       ${stopped || finished ? '' : '<button class="secondary" id="stop">여기서 마치기</button>'}
@@ -227,10 +231,11 @@ function showResults(stopped = false, focus = true) {
 
 function startRound(focus = true) {
   const science = session.name === 'science';
-  if (session.round >= roundLimit) return;
+  if (!session.remainingSets.length) return;
+  session.setNumber = session.remainingSets.pop();
   session.round++;
-  session.questions = science ? makeScienceSet(session.round - 1) : makeSet();
-  if (!science) session.questions.forEach(q => session.seen.set(q.id, session.round));
+  const setIndex = session.setNumber - 1;
+  session.questions = science ? makeScienceSet(setIndex) : makeSet(setIndex);
   session.answers = [];
   updateProgress();
   showQuestion(0, focus);
