@@ -3,18 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="성산중학교 2학년 2학기 기말고사 한문 6~9과 연습 문제">
-  <title>성산중 한문 연습실</title>
+  <meta name="description" content="성산중학교 2학년 2학기 한자·과학 시험 연습 문제">
+  <title>성산중 시험 연습실</title>
   <link rel="stylesheet" href="style.css">
   <script src="bank.js" defer></script>
+  <script src="science.js" defer></script>
   <script src="quiz.js" defer></script>
 </head>
 <body>
   <header>
     <div class="masthead">
       <span class="seal" aria-hidden="true">書</span>
-      <div><p>성산중학교 · 2학년 2학기</p><h1>한문 연습실</h1></div>
+      <div><p>성산중학교 · 2학년 2학기</p><h1 id="subject-title">한문 연습실</h1></div>
     </div>
+    <nav class="subjects" aria-label="과목 선택">
+      <button type="button" data-subject="hanja" aria-pressed="true">한자</button>
+      <button type="button" data-subject="science" aria-pressed="false">과학</button>
+    </nav>
   </header>
   <main>
     <div class="layout">
@@ -28,13 +33,14 @@
           <div class="levels"><span>하 6문항</span><span>중 8문항</span><span>상 6문항</span></div>
         </div>
         <details class="side-card">
-          <summary>시험 범위 · 6~9과</summary>
+          <summary id="scope-title">시험 범위 · 6~9과</summary>
           <div id="scope"></div>
         </details>
       </aside>
     </div>
     <footer>
-      <p>첨부된 시험 범위표를 바탕으로 만든 연습 문제입니다. 유형은 공개된 <a href="https://www.scribd.com/document/906534820/" target="_blank" rel="noopener noreferrer">구일중</a>과 <a href="https://www.scribd.com/document/802464925/" target="_blank" rel="noopener noreferrer">윤중중</a> 한문 기출을 참고했습니다.</p>
+      <p id="hanja-source">첨부된 시험 범위표를 바탕으로 만든 연습 문제입니다. 유형은 공개된 <a href="https://www.scribd.com/document/906534820/" target="_blank" rel="noopener noreferrer">구일중</a>과 <a href="https://www.scribd.com/document/802464925/" target="_blank" rel="noopener noreferrer">윤중중</a> 한문 기출을 참고했습니다.</p>
+      <p id="science-source" hidden>성산중 과학 학습지 PDF를 바탕으로 만들었습니다. 성산중 과학 기출은 공개 검색에서 확인하지 못해 <a href="https://www.scribd.com/document/1061281877/" target="_blank" rel="noopener noreferrer">오금중 과학 기출</a>의 개념 판단, 실험 자료 해석, 계산 유형을 참고했습니다.</p>
     </footer>
   </main>
 </body>

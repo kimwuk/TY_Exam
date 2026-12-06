@@ -2,10 +2,10 @@ const quiz = document.querySelector('#quiz');
 const entries = [...words, ...idioms];
 const byReading = new Map(entries.map(entry => [entry[2], entry]));
 const levels = ['하', '중', '상'];
-const seen = new Map();
-let round = 0;
-let questions = [];
-let answers = [];
+const sessions = Object.fromEntries(['hanja', 'science'].map(name => [name, {
+  name, round: 0, questions: [], answers: [], seen: new Map(), restore: null,
+}]));
+let session = sessions.hanja;
 
 function shuffled(items) {
   const copy = [...items];
@@ -55,7 +55,7 @@ function comparisonQuestion([clue, reading, explanation, distinction], index) {
 }
 
 function take(pool, count) {
-  return shuffled(pool).sort((a, b) => (seen.get(a.id) ?? 0) - (seen.get(b.id) ?? 0)).slice(0, count);
+  return shuffled(pool).sort((a, b) => (session.seen.get(a.id) ?? 0) - (session.seen.get(b.id) ?? 0)).slice(0, count);
 }
 
 function makeSet() {
@@ -76,8 +76,10 @@ function makeSet() {
 }
 
 function updateProgress() {
+  const { round, answers } = session;
   const correct = answers.filter(answer => answer.correct).length;
-  document.querySelector('#set-title').textContent = `${round}회차`;
+  document.querySelector('#set-title').textContent = session.name === 'science'
+    ? `${round} / ${scienceRoundCount}회차` : `${round}회차`;
   document.querySelector('#progress').value = answers.length;
   document.querySelector('#count').textContent = `${answers.length} / 20`;
   document.querySelector('#score').textContent = `맞힌 문제 ${correct}개`;
@@ -88,7 +90,9 @@ function focusHeading() {
 }
 
 function showQuestion(index, focus = true) {
+  const { questions, answers } = session;
   const q = questions[index];
+  let selected = null;
   quiz.innerHTML = `
     <div class="meta"><strong>${index + 1} / 20</strong><span>난이도 ${q.level}</span><span>${q.kind}</span></div>
     <h2 class="prompt" id="prompt" tabindex="-1">${q.prompt}</h2>
@@ -107,14 +111,7 @@ function showQuestion(index, focus = true) {
   const submit = form.querySelector('[type=submit]');
   const next = form.querySelector('[type=button]');
   const feedback = form.querySelector('#feedback');
-  form.addEventListener('change', () => { submit.disabled = false; });
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const chosen = form.querySelector('input:checked');
-    if (!chosen || answers.length !== index) return;
-    const choice = q.options[Number(chosen.value)];
-    const correct = choice === q.correct;
-    answers.push({ q, choice, correct });
+  function displayAnswer({ choice, correct }) {
     form.querySelectorAll('.choice').forEach((label, i) => {
       const isCorrect = q.options[i] === q.correct;
       const isWrong = !correct && q.options[i] === choice;
@@ -127,9 +124,36 @@ function showQuestion(index, focus = true) {
     });
     form.querySelector('fieldset').disabled = true;
     submit.hidden = true;
-    feedback.innerHTML = `<strong>${correct ? '정답입니다' : '오답입니다'}</strong><p>${q.explanation}</p>`;
+    feedback.innerHTML = `<strong>${correct ? '정답입니다' : '오답입니다'}</strong><p>${q.explanation}</p>
+      ${q.source ? `<a href="${q.source}" target="_blank" rel="noopener noreferrer">뉴스 출처 보기</a>` : ''}`;
     feedback.hidden = false;
     next.hidden = false;
+  }
+  session.restore = () => {
+    showQuestion(index, false);
+    if (selected !== null) {
+      const input = quiz.querySelectorAll('input[name=answer]')[selected];
+      input.checked = true;
+      if (!answers[index]) input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  };
+  if (answers[index]) {
+    selected = q.options.indexOf(answers[index].choice);
+    form.querySelectorAll('input')[selected].checked = true;
+    displayAnswer(answers[index]);
+  }
+  form.addEventListener('change', () => {
+    selected = Number(form.querySelector('input:checked').value);
+    submit.disabled = false;
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const chosen = form.querySelector('input:checked');
+    if (!chosen || answers.length !== index) return;
+    const choice = q.options[Number(chosen.value)];
+    const result = { q, choice, correct: choice === q.correct };
+    answers.push(result);
+    displayAnswer(result);
     updateProgress();
     feedback.focus();
   });
@@ -141,7 +165,10 @@ function showQuestion(index, focus = true) {
   if (focus) focusHeading();
 }
 
-function showResults(stopped = false) {
+function showResults(stopped = false, focus = true) {
+  const { round, answers } = session;
+  const finished = session.name === 'science' && round === scienceRoundCount;
+  session.restore = () => showResults(stopped, false);
   const correct = answers.filter(answer => answer.correct).length;
   const missed = answers.filter(answer => !answer.correct);
   quiz.innerHTML = `
@@ -154,25 +181,47 @@ function showResults(stopped = false) {
     ${missed.length ? `<details class="review"><summary>틀린 문제 복습 (${missed.length})</summary>
       <ol>${missed.map(({ q, choice }) => `<li><strong>${q.clue}</strong> · ${q.prompt}<br>
       내 답: ${choice}<br>정답: ${q.correct}<br>${q.explanation}</li>`).join('')}</ol></details>` : ''}
-    <p>${stopped ? '이번 연습을 마쳤습니다.' : '새로운 문제 20개로 다음 회차를 풀까요?'}</p>
+    <p>${finished ? '과학 10회차를 모두 마쳤습니다.' : stopped ? '이번 연습을 마쳤습니다.' : '새로운 문제 20개로 다음 회차를 풀까요?'}</p>
     <div class="actions">
-      ${stopped ? '' : '<button class="secondary" id="stop">여기서 마치기</button>'}
-      <button id="next-set">다음 세트 풀기</button>
+      ${stopped || finished ? '' : '<button class="secondary" id="stop">여기서 마치기</button>'}
+      ${finished ? '' : '<button id="next-set">다음 세트 풀기</button>'}
     </div>`;
-  quiz.querySelector('#next-set').addEventListener('click', () => startRound());
+  quiz.querySelector('#next-set')?.addEventListener('click', () => startRound());
   quiz.querySelector('#stop')?.addEventListener('click', () => showResults(true));
-  focusHeading();
+  if (focus) focusHeading();
 }
 
 function startRound(focus = true) {
-  round++;
-  questions = makeSet();
-  questions.forEach(q => seen.set(q.id, round));
-  answers = [];
+  const science = session.name === 'science';
+  if (science && session.round >= scienceRoundCount) return;
+  session.round++;
+  session.questions = science ? makeScienceSet(session.round - 1) : makeSet();
+  if (!science) session.questions.forEach(q => session.seen.set(q.id, session.round));
+  session.answers = [];
   updateProgress();
   showQuestion(0, focus);
 }
 
-document.querySelector('#scope').innerHTML = unitHanja.map(([unit, characters]) =>
-  `<p><strong>${unit} 한자</strong><br>${characters}</p>`).join('');
-startRound(false);
+const subjectButtons = document.querySelectorAll('[data-subject]');
+function selectSubject(name) {
+  session = sessions[name];
+  const science = name === 'science';
+  subjectButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.subject === name)));
+  document.querySelector('#subject-title').textContent = science ? '과학 연습실' : '한문 연습실';
+  document.querySelector('#scope-title').textContent = science ? '시험 범위 · 전기·자기와 우주' : '시험 범위 · 6~9과';
+  document.querySelector('#scope').innerHTML = science
+    ? '<p><strong>전기와 자기</strong><br>정전기, 옴의 법칙, 저항 연결, 소비 전력, 전자석과 전동기</p><p><strong>은하와 우주 탐사</strong><br>우리은하와 성단, 우주 팽창, 우주 탐사의 성과</p>'
+    : unitHanja.map(([unit, characters]) => `<p><strong>${unit} 한자</strong><br>${characters}</p>`).join('');
+  document.querySelector('#hanja-source').hidden = science;
+  document.querySelector('#science-source').hidden = !science;
+  if (!session.restore) {
+    startRound(false);
+    return;
+  }
+  updateProgress();
+  session.restore();
+}
+subjectButtons.forEach(button => button.addEventListener('click', () => {
+  if (session.name !== button.dataset.subject) selectSubject(button.dataset.subject);
+}));
+selectSubject('hanja');
