@@ -76,12 +76,14 @@ function makeSet() {
 }
 
 function updateProgress() {
-  const { round, answers } = session;
+  const { round, answers, questions } = session;
   const correct = answers.filter(answer => answer.correct).length;
   document.querySelector('#set-title').textContent = session.name === 'science'
     ? `${round} / ${scienceRoundCount}회차` : `${round}회차`;
-  document.querySelector('#progress').value = answers.length;
-  document.querySelector('#count').textContent = `${answers.length} / 20`;
+  const progress = document.querySelector('#progress');
+  progress.max = questions.length;
+  progress.value = answers.length;
+  document.querySelector('#count').textContent = `${answers.length} / ${questions.length}`;
   document.querySelector('#score').textContent = `맞힌 문제 ${correct}개`;
 }
 
@@ -89,29 +91,49 @@ function focusHeading() {
   quiz.querySelector('h2').focus();
 }
 
-function showQuestion(index, focus = true) {
+function escapeAnswer(text) {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function normalizeAnswer(text) {
+  return text.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[.。]$/, '');
+}
+
+function showQuestion(index, focus = true, draft = '') {
   const { questions, answers } = session;
   const q = questions[index];
-  let selected = null;
+  const written = !q.options;
+  const essay = q.type === 'essay';
+  const last = index === questions.length - 1;
+  const type = written ? (essay ? '서술형' : '단답형') : '객관식';
+  const resultAtIndex = answers[index];
+  let selected = resultAtIndex?.choice ?? draft;
   quiz.innerHTML = `
-    <div class="meta"><strong>${index + 1} / 20</strong><span>난이도 ${q.level}</span><span>${q.kind}</span></div>
+    <div class="meta"><strong>${index + 1} / ${questions.length}</strong><span>${type}</span><span>난이도 ${q.level}</span><span>${q.kind}</span></div>
     <h2 class="prompt" id="prompt" tabindex="-1">${q.prompt}</h2>
     <p class="clue${q.hanja ? ' hanja' : ''}" id="clue">${q.clue}</p>
     <form>
       <fieldset aria-labelledby="prompt" aria-describedby="clue">
-        ${q.options.map((option, i) => `<label class="choice"><input required type="radio" name="answer" value="${i}"><span>${i + 1}. ${option}</span></label>`).join('')}
+        ${written ? `<label for="written-answer">내 답</label>${essay
+          ? '<textarea id="written-answer" rows="4" maxlength="500" required placeholder="두세 문장으로 쓰세요."></textarea>'
+          : '<input id="written-answer" type="text" maxlength="100" required placeholder="답을 입력하세요.">'}`
+          : q.options.map((option, i) => `<label class="choice"><input required type="radio" name="answer" value="${i}"><span>${i + 1}. ${option}</span></label>`).join('')}
       </fieldset>
       <div id="feedback" class="feedback" role="status" tabindex="-1" hidden></div>
       <div class="actions">
-        <button type="submit" disabled>정답 확인</button>
-        <button type="button" hidden>${index === 19 ? '결과 보기' : '다음 문제'}</button>
+        <button type="submit" disabled>${essay ? '모범 답안 보기' : '정답 확인'}</button>
+        <button id="next-question" type="button" hidden>${last ? '결과 보기' : '다음 문제'}</button>
       </div>
     </form>`;
   const form = quiz.querySelector('form');
   const submit = form.querySelector('[type=submit]');
-  const next = form.querySelector('[type=button]');
+  const next = form.querySelector('#next-question');
   const feedback = form.querySelector('#feedback');
-  function displayAnswer({ choice, correct }) {
+  const writtenInput = form.querySelector('#written-answer');
+  session.restore = () => showQuestion(index, false, selected);
+
+  function displayAnswer(result) {
+    const { choice, correct } = result;
     form.querySelectorAll('.choice').forEach((label, i) => {
       const isCorrect = q.options[i] === q.correct;
       const isWrong = !correct && q.options[i] === choice;
@@ -124,64 +146,75 @@ function showQuestion(index, focus = true) {
     });
     form.querySelector('fieldset').disabled = true;
     submit.hidden = true;
-    feedback.innerHTML = `<strong>${correct ? '정답입니다' : '오답입니다'}</strong><p>${q.explanation}</p>
+    const heading = correct === null ? '모범 답안과 비교해 보세요' : correct ? '정답입니다' : '오답입니다';
+    feedback.innerHTML = `<strong>${heading}</strong>${written ? `<p>${essay ? '모범 답안' : '정답'} · ${q.correct}</p>` : ''}
+      <p>${q.explanation}</p>
+      ${correct === null ? '<div class="actions"><button class="secondary" type="button" data-assess="false">핵심이 빠졌어요</button><button type="button" data-assess="true">핵심을 모두 썼어요</button></div>' : ''}
       ${q.source ? `<a href="${q.source}" target="_blank" rel="noopener noreferrer">뉴스 출처 보기</a>` : ''}`;
     feedback.hidden = false;
-    next.hidden = false;
+    next.hidden = correct === null;
+    feedback.querySelectorAll('[data-assess]').forEach(button => button.addEventListener('click', () => {
+      result.correct = button.dataset.assess === 'true';
+      displayAnswer(result);
+      updateProgress();
+      feedback.focus();
+    }));
   }
-  session.restore = () => {
-    showQuestion(index, false);
-    if (selected !== null) {
-      const input = quiz.querySelectorAll('input[name=answer]')[selected];
-      input.checked = true;
-      if (!answers[index]) input.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  };
-  if (answers[index]) {
-    selected = q.options.indexOf(answers[index].choice);
-    form.querySelectorAll('input')[selected].checked = true;
-    displayAnswer(answers[index]);
+
+  if (written) {
+    writtenInput.value = selected;
+    writtenInput.addEventListener('input', () => {
+      selected = writtenInput.value;
+      submit.disabled = !selected.trim();
+    });
+  } else {
+    const selection = q.options.indexOf(selected);
+    if (selection >= 0) form.querySelectorAll('input')[selection].checked = true;
+    form.addEventListener('change', () => {
+      selected = q.options[Number(form.querySelector('input:checked').value)];
+      submit.disabled = false;
+    });
   }
-  form.addEventListener('change', () => {
-    selected = Number(form.querySelector('input:checked').value);
-    submit.disabled = false;
-  });
+  submit.disabled = !selected.trim();
+  if (resultAtIndex) displayAnswer(resultAtIndex);
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const chosen = form.querySelector('input:checked');
-    if (!chosen || answers.length !== index) return;
-    const choice = q.options[Number(chosen.value)];
-    const result = { q, choice, correct: choice === q.correct };
+    const choice = selected.trim();
+    if (!choice || answers.length !== index) return;
+    const correct = essay ? null : written
+      ? [q.correct, ...q.accepted].some(answer => normalizeAnswer(answer) === normalizeAnswer(choice))
+      : choice === q.correct;
+    const result = { q, choice, correct };
     answers.push(result);
     displayAnswer(result);
     updateProgress();
     feedback.focus();
   });
   next.addEventListener('click', () => {
-    if (answers.length !== index + 1) return;
-    if (index === 19) showResults();
+    if (answers.length !== index + 1 || answers[index].correct === null) return;
+    if (last) showResults();
     else showQuestion(index + 1);
   });
   if (focus) focusHeading();
 }
 
 function showResults(stopped = false, focus = true) {
-  const { round, answers } = session;
+  const { round, answers, questions } = session;
   const finished = session.name === 'science' && round === scienceRoundCount;
   session.restore = () => showResults(stopped, false);
   const correct = answers.filter(answer => answer.correct).length;
   const missed = answers.filter(answer => !answer.correct);
   quiz.innerHTML = `
     <h2 class="prompt" tabindex="-1">${round}회차 결과</h2>
-    <p><strong>${correct * 5}점</strong> · 20문제 중 ${correct}문제 정답</p>
+    <p><strong>${Math.round(correct * 100 / questions.length)}점</strong> · ${questions.length}문제 중 ${correct}문제 정답${session.name === 'science' ? ' (서술형 자기 채점 포함)' : ''}</p>
     <div class="results">${levels.map(level => {
       const group = answers.filter(({ q }) => q.level === level);
       return `<div>난이도 ${level}<strong>${group.filter(answer => answer.correct).length} / ${group.length}</strong></div>`;
     }).join('')}</div>
     ${missed.length ? `<details class="review"><summary>틀린 문제 복습 (${missed.length})</summary>
       <ol>${missed.map(({ q, choice }) => `<li><strong>${q.clue}</strong> · ${q.prompt}<br>
-      내 답: ${choice}<br>정답: ${q.correct}<br>${q.explanation}</li>`).join('')}</ol></details>` : ''}
-    <p>${finished ? '과학 10회차를 모두 마쳤습니다.' : stopped ? '이번 연습을 마쳤습니다.' : '새로운 문제 20개로 다음 회차를 풀까요?'}</p>
+      내 답: ${escapeAnswer(choice)}<br>${q.type === 'essay' ? '모범 답안' : '정답'}: ${q.correct}<br>${q.explanation}</li>`).join('')}</ol></details>` : ''}
+    <p>${finished ? '과학 10회차를 모두 마쳤습니다.' : stopped ? '이번 연습을 마쳤습니다.' : `새로운 문제 ${questions.length}개로 다음 회차를 풀까요?`}</p>
     <div class="actions">
       ${stopped || finished ? '' : '<button class="secondary" id="stop">여기서 마치기</button>'}
       ${finished ? '' : '<button id="next-set">다음 세트 풀기</button>'}
@@ -209,6 +242,9 @@ function selectSubject(name) {
   subjectButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.subject === name)));
   document.querySelector('#subject-title').textContent = science ? '과학 연습실' : '한문 연습실';
   document.querySelector('#scope-title').textContent = science ? '시험 범위 · 전기·자기와 우주' : '시험 범위 · 6~9과';
+  document.querySelector('#question-types').textContent = science ? '객관식 20 · 단답형 5 · 서술형 2' : '객관식 20문항';
+  document.querySelector('#difficulty-counts').innerHTML = (science ? [8, 11, 8] : [6, 8, 6])
+    .map((count, index) => `<span>${levels[index]} ${count}문항</span>`).join('');
   document.querySelector('#scope').innerHTML = science
     ? '<p><strong>전기와 자기</strong><br>정전기, 옴의 법칙, 저항 연결, 소비 전력, 전자석과 전동기</p><p><strong>은하와 우주 탐사</strong><br>우리은하와 성단, 우주 팽창, 우주 탐사의 성과</p>'
     : unitHanja.map(([unit, characters]) => `<p><strong>${unit} 한자</strong><br>${characters}</p>`).join('');
