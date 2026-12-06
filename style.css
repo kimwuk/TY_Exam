@@ -1,0 +1,67 @@
+:root {
+  color-scheme: light;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  color: #1d2927;
+  background: #f0f3ee;
+  --ink: #173d34;
+  --accent: #dadd9b;
+  --line: #dce4de;
+}
+* { box-sizing: border-box; }
+body { margin: 0; line-height: 1.55; }
+header { background: var(--ink); color: #fff; border-bottom: 5px solid var(--accent); }
+.masthead { max-width: 1100px; padding: 30px 24px; margin: auto; display: flex; align-items: center; gap: 18px; }
+.masthead p { margin: 0; color: #e1eddf; font-size: .9rem; }
+.seal { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; background: var(--accent); color: var(--ink); font: 2rem Georgia, "Batang", serif; }
+h1 { margin: 1px 0 0; font-size: clamp(1.65rem, 4vw, 2.35rem); letter-spacing: -.05em; }
+main { max-width: 1100px; margin: auto; padding: 30px 24px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 245px; gap: 20px; align-items: start; }
+.card, .side-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; }
+.card { padding: clamp(18px, 4vw, 36px); box-shadow: 0 8px 28px #1c392a0b; min-width: 0; }
+.side-card { padding: 20px; margin-bottom: 14px; }
+.side-card h2 { margin: 0 0 14px; font-size: 1.2rem; }
+.side-card label { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; }
+progress { width: 100%; height: 10px; accent-color: #297453; }
+.score { font-size: .9rem; margin: 8px 0 16px; color: #46594e; }
+.levels { display: flex; flex-wrap: wrap; gap: 6px; }
+.levels span, .meta span { border-radius: 6px; background: #edf3e8; color: #254a37; padding: 4px 8px; font-size: .875rem; }
+.meta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.meta strong { margin-right: auto; color: var(--ink); }
+h2 { letter-spacing: -.035em; }
+.prompt { font-size: clamp(1.2rem, 3vw, 1.55rem); margin: 18px 0 10px; }
+.clue { background: #f3f6ee; border-left: 4px solid #91a47e; border-radius: 6px; padding: 12px 16px; margin: 0 0 17px; white-space: pre-line; overflow-wrap: anywhere; }
+.clue.hanja { font-size: 2rem; font-family: "Batang", "Noto Serif CJK KR", serif; letter-spacing: .07em; }
+fieldset { min-width: 0; border: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.choice { display: flex; align-items: center; gap: 12px; padding: 10px 13px; border-radius: 10px; border: 1px solid var(--line); cursor: pointer; min-height: 48px; }
+.choice:has(input:checked) { border-color: #357958; background: #eaf4ed; }
+.choice:has(input:focus-visible) { outline: 2px solid #175f75; outline-offset: 2px; }
+.choice.correct { border-color: #45895e; background: #eaf5ea; font-weight: 700; }
+.choice.incorrect { border-color: #c87066; background: #fcedea; }
+input[type=radio] { accent-color: #236749; width: 17px; height: 17px; margin: 0; flex: none; }
+.choice small { margin-left: auto; font-size: .875rem; white-space: nowrap; }
+.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+button { font: inherit; font-weight: 700; padding: 10px 18px; min-height: 45px; border-radius: 9px; border: 1px solid var(--ink); background: var(--ink); color: white; cursor: pointer; }
+button.secondary { color: var(--ink); background: white; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #246d85; outline-offset: 3px; }
+.feedback { background: #f2f5e9; border-radius: 10px; padding: 12px 14px; margin-top: 16px; }
+.feedback p { margin: 2px 0 0; }
+.results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 20px 0; }
+.results div { background: #f3f6ee; border-radius: 8px; padding: 10px; }
+.results strong { display: block; }
+details summary { font-weight: 700; cursor: pointer; }
+#scope p { font-size: .875rem; margin-bottom: 0; }
+.review { margin-top: 20px; }
+.review li { margin-top: 10px; }
+footer { font-size: .875rem; color: #42544b; }
+a { color: #21563c; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar { grid-row: 1; display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .side-card { margin: 0; padding: 10px 16px; }
+  .side-card h2 { margin-bottom: 4px; }
+  .score { margin: 2px 0 5px; }
+  main { padding: 14px 12px; }
+  .masthead { padding: 15px; }
+}
