@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="style.css">
   <script src="bank.js" defer></script>
   <script src="science.js" defer></script>
+  <script src="history.js" defer></script>
+  <script src="math.js" defer></script>
   <script src="quiz.js" defer></script>
 </head>
 <body>
@@ -17,6 +19,8 @@
       <div><p>성산중학교 · 2학년 2학기</p><h1 id="subject-title">한문 연습실</h1></div>
     </div>
     <nav class="subjects" aria-label="과목 선택">
+      <button type="button" data-subject="history" aria-pressed="false">역사</button>
+      <button type="button" data-subject="math" aria-pressed="false">수학</button>
       <button type="button" data-subject="hanja" aria-pressed="true">한자</button>
       <button type="button" data-subject="science" aria-pressed="false">과학</button>
     </nav>
@@ -43,6 +47,8 @@
     <footer>
       <p id="hanja-source">첨부된 시험 범위표를 바탕으로 만든 연습 문제입니다. 유형은 공개된 <a href="https://www.scribd.com/document/906534820/" target="_blank" rel="noopener noreferrer">구일중</a>과 <a href="https://www.scribd.com/document/802464925/" target="_blank" rel="noopener noreferrer">윤중중</a> 한문 기출을 참고했습니다.</p>
       <p id="science-source" hidden>성산중 과학 학습지 PDF를 바탕으로 만들었습니다. 성산중 과학 기출은 공개 검색에서 확인하지 못해 <a href="https://www.scribd.com/document/1061281877/" target="_blank" rel="noopener noreferrer">오금중 과학 기출</a>의 개념 판단, 실험 자료 해석, 계산 유형을 참고했습니다.</p>
+      <p id="history-source" hidden>출제 범위는 지정된 해냄에듀 역사 ① 단원을 따릅니다. 자료 해석과 사건 순서 유형은 <a href="https://www.scribd.com/document/802464925/">윤중중 역사 기출</a>과 <a href="https://www.scribd.com/document/846419128/">삼각산중 역사 기출</a>을 참고했습니다.</p>
+      <p id="math-source" hidden>출제 범위는 <a href="https://aidt.m-teacher.co.kr/mid-math2.html">미래엔 중학교 수학 2</a>의 지정 단원입니다. 닮음·피타고라스의 복합 계산과 확률 유형은 <a href="https://naesinblog.mathunters.co.kr/post/1458890/">황금중 기출 분석</a> 및 <a href="https://naesinblog.mathunters.co.kr/post/1467217/">용현중 기출 분석</a>을 참고했습니다.</p>
     </footer>
   </main>
 </body>

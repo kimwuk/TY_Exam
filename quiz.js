@@ -3,7 +3,22 @@ const entries = [...words, ...idioms];
 const byReading = new Map(entries.map(entry => [entry[2], entry]));
 const levels = ['하', '중', '상'];
 const roundLimit = 10;
-const sessions = Object.fromEntries(['hanja', 'science'].map(name => [name, {
+const subjects = {
+  history: { label: '역사', title: '역사 연습실', makeQuestions: makeHistorySet,
+    scope: [['III-3 · 124~135쪽', '서아시아와 유럽 사회의 변화 (주제 24~27)'],
+      ['IV-1', '유럽과 아메리카의 국민 국가 체제'],
+      ['IV-2 · 160~169쪽', '산업 사회의 등장과 제국주의 (주제 33~34)'],
+      ['V-1 · 192~195쪽', '제1차 세계 대전과 세계 질서의 변화 (주제 40)']] },
+  math: { label: '수학', title: '수학 연습실', makeQuestions: makeMathSet,
+    scope: [['VII · 193~227쪽', '도형의 닮음과 피타고라스의 정리'], ['VIII · 231~256쪽', '경우의 수와 확률']] },
+  hanja: { label: '한자', title: '한문 연습실', makeQuestions: makeSet,
+    scope: unitHanja.map(([unit, characters]) => [`${unit} 한자`, characters]), scopeTitle: '시험 범위 · 6~9과' },
+  science: { label: '과학', title: '과학 연습실', makeQuestions: makeScienceSet,
+    scope: [['전기와 자기', '정전기, 옴의 법칙, 저항 연결, 소비 전력, 전자석과 전동기'],
+      ['은하와 우주 탐사', '우리은하와 성단, 우주 팽창, 우주 탐사의 성과']], scopeTitle: '시험 범위 · 전기·자기와 우주',
+    types: '객관식 20 · 단답형 5 · 서술형 2', difficulty: [8, 11, 8] },
+};
+const sessions = Object.fromEntries(Object.keys(subjects).map(name => [name, {
   name, round: 0, setNumber: null, remainingSets: shuffled(Array.from({ length: roundLimit }, (_, i) => i + 1)),
   questions: [], answers: [], restore: null,
 }]));
@@ -151,7 +166,7 @@ function showQuestion(index, focus = true, draft = '') {
     const heading = correct === null ? '모범 답안과 비교해 보세요' : correct ? '정답입니다' : '오답입니다';
     feedback.innerHTML = `<strong>${heading}</strong>${written ? `<p>${essay ? '모범 답안' : '정답'} · ${q.correct}</p>` : ''}
       <p class="explanation">${q.explanation}</p>
-      ${scienceExplanationGraphic(q)}
+      ${q.figure ?? (session.name === 'science' ? scienceExplanationGraphic(q) : '')}
       ${correct === null ? '<div class="actions"><button class="secondary" type="button" data-assess="false">핵심이 빠졌어요</button><button type="button" data-assess="true">핵심을 모두 썼어요</button></div>' : ''}
       ${q.source ? `<a href="${q.source}" target="_blank" rel="noopener noreferrer">뉴스 출처 보기</a>` : ''}`;
     feedback.hidden = false;
@@ -204,7 +219,7 @@ function showQuestion(index, focus = true, draft = '') {
 function showResults(stopped = false, focus = true) {
   const { round, setNumber, answers, questions } = session;
   const finished = round === roundLimit;
-  const subject = session.name === 'science' ? '과학' : '한자';
+  const subject = subjects[session.name].label;
   session.restore = () => showResults(stopped, false);
   const correct = answers.filter(answer => answer.correct).length;
   const missed = answers.filter(answer => !answer.correct);
@@ -218,7 +233,7 @@ function showResults(stopped = false, focus = true) {
     ${missed.length ? `<details class="review"><summary>틀린 문제 복습 (${missed.length})</summary>
       <ol>${missed.map(({ q, choice }) => `<li><strong>${q.clue}</strong> · ${q.prompt}<br>
       내 답: ${escapeAnswer(choice)}<br>${q.type === 'essay' ? '모범 답안' : '정답'}: ${q.correct}
-      <p class="explanation">${q.explanation}</p>${scienceExplanationGraphic(q)}</li>`).join('')}</ol></details>` : ''}
+      <p class="explanation">${q.explanation}</p>${q.figure ?? (session.name === 'science' ? scienceExplanationGraphic(q) : '')}</li>`).join('')}</ol></details>` : ''}
     <p>${finished ? `${subject} ${roundLimit}회차를 모두 마쳤습니다.` : stopped ? '이번 연습을 마쳤습니다.' : `새로운 문제 ${questions.length}개로 다음 회차를 풀까요?`}</p>
     <div class="actions">
       ${stopped || finished ? '' : '<button class="secondary" id="stop">여기서 마치기</button>'}
@@ -230,12 +245,11 @@ function showResults(stopped = false, focus = true) {
 }
 
 function startRound(focus = true) {
-  const science = session.name === 'science';
   if (!session.remainingSets.length) return;
   session.setNumber = session.remainingSets.pop();
   session.round++;
   const setIndex = session.setNumber - 1;
-  session.questions = science ? makeScienceSet(setIndex) : makeSet(setIndex);
+  session.questions = subjects[session.name].makeQuestions(setIndex);
   session.answers = [];
   updateProgress();
   showQuestion(0, focus);
@@ -244,18 +258,16 @@ function startRound(focus = true) {
 const subjectButtons = document.querySelectorAll('[data-subject]');
 function selectSubject(name) {
   session = sessions[name];
-  const science = name === 'science';
+  const subject = subjects[name];
   subjectButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.subject === name)));
-  document.querySelector('#subject-title').textContent = science ? '과학 연습실' : '한문 연습실';
-  document.querySelector('#scope-title').textContent = science ? '시험 범위 · 전기·자기와 우주' : '시험 범위 · 6~9과';
-  document.querySelector('#question-types').textContent = science ? '객관식 20 · 단답형 5 · 서술형 2' : '객관식 20문항';
-  document.querySelector('#difficulty-counts').innerHTML = (science ? [8, 11, 8] : [6, 8, 6])
+  document.querySelector('#subject-title').textContent = subject.title;
+  document.querySelector('#scope-title').textContent = subject.scopeTitle ?? '시험 범위';
+  document.querySelector('#question-types').textContent = subject.types ?? '객관식 20문항';
+  document.querySelector('#difficulty-counts').innerHTML = (subject.difficulty ?? [6, 8, 6])
     .map((count, index) => `<span>${levels[index]} ${count}문항</span>`).join('');
-  document.querySelector('#scope').innerHTML = science
-    ? '<p><strong>전기와 자기</strong><br>정전기, 옴의 법칙, 저항 연결, 소비 전력, 전자석과 전동기</p><p><strong>은하와 우주 탐사</strong><br>우리은하와 성단, 우주 팽창, 우주 탐사의 성과</p>'
-    : unitHanja.map(([unit, characters]) => `<p><strong>${unit} 한자</strong><br>${characters}</p>`).join('');
-  document.querySelector('#hanja-source').hidden = science;
-  document.querySelector('#science-source').hidden = !science;
+  document.querySelector('#scope').innerHTML = subject.scope.map(([unit, detail]) =>
+    `<p><strong>${unit}</strong><br>${detail}</p>`).join('');
+  Object.keys(subjects).forEach(key => { document.querySelector(`#${key}-source`).hidden = key !== name; });
   if (!session.restore) {
     startRound(false);
     return;
