@@ -129,8 +129,9 @@ function showQuestion(index, focus = true, draft = '') {
     <div class="meta"><strong>${index + 1} / ${questions.length}</strong><span>${type}</span><span>난이도 ${q.level}</span><span>${q.kind}</span></div>
     <h2 class="prompt" id="prompt" tabindex="-1">${q.prompt}</h2>
     <p class="clue${q.hanja ? ' hanja' : ''}" id="clue">${q.clue}</p>
+    ${q.stimulus ?? ''}
     <form>
-      <fieldset aria-labelledby="prompt" aria-describedby="clue">
+      <fieldset aria-labelledby="prompt" aria-describedby="clue${q.stimulus ? ' stimulus-description' : ''}">
         ${written ? `<label for="written-answer">내 답</label>${essay
           ? '<textarea id="written-answer" rows="4" maxlength="500" required placeholder="두세 문장으로 쓰세요."></textarea>'
           : '<input id="written-answer" type="text" maxlength="100" required placeholder="답을 입력하세요.">'}`
@@ -231,7 +232,8 @@ function showResults(stopped = false, focus = true) {
       return `<div>난이도 ${level}<strong>${group.filter(answer => answer.correct).length} / ${group.length}</strong></div>`;
     }).join('')}</div>
     ${missed.length ? `<details class="review"><summary>틀린 문제 복습 (${missed.length})</summary>
-      <ol>${missed.map(({ q, choice }) => `<li><strong>${q.clue}</strong> · ${q.prompt}<br>
+      <ol>${missed.map(({ q, choice }) => `<li><strong>${q.clue}</strong> · ${q.prompt}
+      ${q.stimulus?.replace(' id="stimulus-description"', '') ?? ''}<br>
       내 답: ${escapeAnswer(choice)}<br>${q.type === 'essay' ? '모범 답안' : '정답'}: ${q.correct}
       <p class="explanation">${q.explanation}</p>${q.figure ?? (session.name === 'science' ? scienceExplanationGraphic(q) : '')}</li>`).join('')}</ol></details>` : ''}
     <p>${finished ? `${subject} ${roundLimit}회차를 모두 마쳤습니다.` : stopped ? '이번 연습을 마쳤습니다.' : `새로운 문제 ${questions.length}개로 다음 회차를 풀까요?`}</p>

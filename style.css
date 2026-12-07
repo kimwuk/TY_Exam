@@ -61,6 +61,9 @@ button:disabled { opacity: .5; cursor: default; }
 .explanation-figure svg rect { fill: #eaf4ec; stroke: currentColor; stroke-width: 2; }
 .explanation-figure svg text { font-size: 14px; }
 .explanation-figure figcaption { font-size: .875rem; }
+.question-figure { margin: .75rem 0 1rem; max-width: 540px; background: #f6faf7; }
+.question-figure svg { max-height: 210px; }
+.question-figure figcaption { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .history-timeline { padding-left: 1.4rem; border-left: 2px solid #799388; }
 .history-timeline li { margin: .25rem 0; padding-left: .2rem; }
 .results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 20px 0; }

@@ -3,6 +3,21 @@ function mathFigure(drawing, caption) {
     <figcaption>${caption}</figcaption></figure>`;
 }
 
+function visualQuestion(question, clue, drawing, description, prompt = question.prompt) {
+  return { ...question, prompt, clue,
+    stimulus: `<figure class="explanation-figure question-figure">
+      <svg viewBox="0 0 360 152" aria-hidden="true" focusable="false">${drawing}</svg>
+      <figcaption id="stimulus-description">${description}</figcaption></figure>` };
+}
+
+function diagramText(x, y, label) {
+  return `<text x="${x}" y="${y}" text-anchor="middle">${label}</text>`;
+}
+
+function diagramPath(d) {
+  return `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+}
+
 function rightTriangleFigure(base, height, hypotenuse) {
   return mathFigure(`<path d="M78 24 V120 H264 Z M78 105 H93 V120" fill="none" stroke="currentColor" stroke-width="2"/>
     <text x="170" y="141">${base}</text><text x="19" y="79">${height}</text><text x="182" y="56">${hypotenuse}</text>`,
@@ -103,5 +118,76 @@ function makeMathSet(index) {
       Math.ceil(count/2)*Math.floor((count+1)/2)+Math.floor(count/2)*Math.ceil((count+1)/2), count*(count+1),
       '홀수 합은 홀수+짝수 또는 짝수+홀수일 때만 나옵니다. 두 경우의 수를 더해 전체 쌍의 수로 나눕니다.'),
   ];
+  addMathStimuli(easy, medium, hard, n, scale, colors, count);
   return [...shuffled(easy), ...shuffled(medium), ...shuffled(hard)];
+}
+
+function addMathStimuli(easy, medium, hard, n, scale, colors, count) {
+  const t = diagramText;
+  const p = diagramPath;
+  const set = (group, i, clue, drawing, description, prompt) => {
+    group[i] = visualQuestion(group[i], clue, drawing, description, prompt);
+  };
+  const similar = p('M25 112 L49 64 L105 112 Z M151 112 L198 18 L308 112 Z');
+  const parallel = p('M175 17 L53 122 H297 Z M135 52 H215') +
+    t(175,14,'A') + t(42,138,'B') + t(306,138,'C') + t(124,55,'D') + t(226,55,'E');
+  const triangle = p('M82 25 V120 H272 Z M82 106 H96 V120');
+  set(easy, 0, '아래 두 삼각형은 서로 닮았습니다.', similar +
+    t(66,135,`${n} cm`) + t(232,135,'x cm') + t(266,32,`닮음비 1 : ${scale}`),
+    `작은 밑변 ${n} cm, 큰 밑변 x cm, 작은 도형과 큰 도형의 닮음비 1 : ${scale}.`, 'x의 값은?');
+  set(easy, 1, '좌표평면에서 원점 O와 점 P를 연결했습니다.',
+    p('M43 122 H321 M57 135 V14 M57 122 L249 33 M249 33 V122 H57 M236 122 V110 H249') +
+    t(53,141,'O') + t(287,30,`P(${4*n}, ${3*n})`) + t(321,142,'x') + t(40,19,'y'),
+    `O는 (0, 0), P는 (${4*n}, ${3*n})입니다.`, '선분 OP의 길이는?');
+  set(easy, 2, '작은 삼각형과 큰 삼각형은 서로 닮았습니다.', similar +
+    t(67,135,'넓이 1') + t(225,135,'넓이 k') + t(266,32,`닮음비 1 : ${n}`),
+    `작은 도형과 큰 도형의 닮음비는 1 : ${n}, 넓이의 비는 1 : k입니다.`, 'k의 값은?');
+  const dots = (number, y, color) => Array.from({length:number}, (_, i) =>
+    `<circle cx="${104 + i*15}" cy="${y}" r="5" fill="${color}"/>`).join('');
+  set(easy, 5, '주머니의 공 중 하나를 같은 가능성으로 뽑습니다.',
+    t(54,54,'파랑') + t(54,92,'노랑') + dots(3,49,'#2863a3') + dots(colors,87,'#a66c0b'),
+    `파란 공 3개, 노란 공 ${colors}개.`);
+  set(medium, 0, 'DE ∥ BC입니다. 그림의 선분 길이를 이용하세요.', parallel +
+    t(106,32,`AD=${n}`) + t(73,80,`DB=${2*n}`) + t(280,81,`AC=${6*n}`),
+    `D는 AB 위, E는 AC 위이고 AD=${n}, DB=${2*n}, AC=${6*n}입니다.`);
+  set(medium, 2, 'G는 삼각형 ABC의 무게중심입니다.',
+    p('M100 20 L35 122 H319 Z M100 20 L177 122') + '<circle cx="151" cy="88" r="4"/>' +
+    t(100,16,'A') + t(24,139,'B') + t(329,139,'C') + t(177,140,'M') + t(167,89,'G') + t(154,46,`AG=${2*n}`),
+    `M은 BC의 중점이고 G는 중선 AM 위에 있습니다. AG=${2*n}.`);
+  set(medium, 3, '사다리를 수직 벽에 기대었습니다.', triangle +
+    t(173,141,5*n) + t(199,63,13*n) + t(64,77,'?'),
+    `수평 거리 ${5*n}, 사다리 길이 ${13*n}, 벽에 닿는 높이 미지수.`);
+  set(medium, 5, '이 회전판을 독립적으로 두 번 돌립니다.',
+    '<circle cx="151" cy="75" r="60" fill="none" stroke="currentColor" stroke-width="2"/>' +
+    Array.from({length:count},(_,i)=>{const a=2*Math.PI*i/count;return p(`M151 75 L${151+60*Math.cos(a)} ${75+60*Math.sin(a)}`);}).join('') +
+    t(193,75+42*Math.sin(Math.PI/count),'★') + t(273,80,`같은 칸 ${count}개`),
+    `같은 가능성인 ${count}칸 중 별 칸은 하나입니다.`);
+  set(medium, 6, '아래 카드 중 하나를 같은 가능성으로 뽑습니다.',
+    Array.from({length:count+6},(_,i)=>{const x=26+(i%10)*34,y=25+Math.floor(i/10)*57;
+      return `<rect x="${x-12}" y="${y}" width="24" height="34" rx="3"/>`+t(x,y+22,i+1);}).join(''),
+    `1부터 ${count+6}까지 번호별로 카드가 한 장씩 있습니다.`);
+  set(medium, 7, '공을 한 개 뽑고 돌려놓지 않은 채 한 개 더 뽑습니다. 남은 각 공의 가능성은 같습니다.',
+    p('M44 75 H82 L145 34 H257 M82 75 L145 113 H257') +
+    t(36,71,'시작') + t(201,26,`빨강 ${n}개`) + t(201,106,'흰색 5개'),
+    `처음에는 빨간 공 ${n}개, 흰 공 5개입니다. 매번 남은 각 공의 가능성은 같습니다.`);
+  set(hard, 0, 'DE ∥ BC입니다. 색으로 표시한 사다리꼴을 보세요.',
+    '<path d="M135 52 H215 L297 122 H53 Z" fill="#cfe8d8"/>' + parallel +
+    t(175,41,`넓이 ${4*n}`) + t(180,96,`AD : AB = 2 : ${scale+2}`),
+    `작은 삼각형 ADE의 넓이 ${4*n}, AD : AB = 2 : ${scale+2}. 사다리꼴 DBCE가 표시되어 있습니다.`);
+  set(hard, 1, '직육면체에서 선분 PR의 길이를 구하세요.',
+    p('M53 122 H214 L292 81 H131 Z M53 122 V54 H214 V122 M214 54 L292 13 V81 M53 54 L131 13 H292 M131 13 V81') +
+    '<path d="M53 122 L292 13" stroke="#a55321" stroke-width="2" stroke-dasharray="5 4"/>' +
+    t(42,140,'P') + t(306,18,'R') + t(138,142,n) + t(263,116,2*n) + t(311,59,2*n),
+    `가로 ${n}, 세로 ${2*n}, 높이 ${2*n}. P와 R은 공간 대각선의 양 끝입니다.`, '공간 대각선 PR의 길이는?');
+  set(hard, 2, '∠A = 90°이고 AD는 빗변에 내린 수선입니다.',
+    p('M45 130 H305 L125 10 Z M125 10 V130 H137 V118 H125') +
+    t(107,17,'A') + t(32,146,'B') + t(125,146,'D') + t(310,146,'C') + t(80,124,4*n) + t(215,124,9*n),
+    `수선의 발 D가 빗변을 BD=${4*n}, DC=${9*n}으로 나눕니다.`, '수선 AD의 길이는?');
+  const aOdd=Math.ceil(count/2), aEven=Math.floor(count/2);
+  const bOdd=Math.ceil((count+1)/2), bEven=Math.floor((count+1)/2);
+  set(hard, 5, '두 상자에서 카드를 독립적으로 하나씩 뽑습니다. 각 상자의 카드는 같은 가능성으로 뽑힙니다.',
+    p('M40 71 H322 M40 109 H322 M121 35 V138 M213 35 V138') +
+    t(167,54,'홀수') + t(263,54,'짝수') + t(79,95,'상자 A') + t(79,131,'상자 B') +
+    t(168,95,aOdd) + t(264,95,aEven) + t(168,131,bOdd) + t(264,131,bEven),
+    `A는 홀수 ${aOdd}장, 짝수 ${aEven}장이고 B는 홀수 ${bOdd}장, 짝수 ${bEven}장입니다. 각 상자의 카드는 같은 가능성으로 뽑힙니다.`);
 }

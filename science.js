@@ -285,15 +285,157 @@ function scienceWritten(index) {
 }
 
 function makeScienceSet(index) {
-  return [
-    ...shuffled([
-      ...conceptQuestions(electricityConcepts, index, '전기와 자기'),
-      ...conceptQuestions(spaceConcepts, index, '은하와 우주 탐사'),
-    ]),
-    ...shuffled(scienceApplications(index)),
-    ...shuffled(scienceReasoning(index)),
-    ...scienceWritten(index),
+  const easy = [
+    ...conceptQuestions(electricityConcepts, index, '전기와 자기'),
+    ...conceptQuestions(spaceConcepts, index, '은하와 우주 탐사'),
   ];
+  const medium = scienceApplications(index);
+  const hard = scienceReasoning(index);
+  const written = scienceWritten(index);
+  addScienceStimuli(index, easy, medium, hard, written);
+  return [
+    ...shuffled(easy), ...shuffled(medium), ...shuffled(hard), ...written,
+  ];
+}
+
+function circuitDiagram(top, { bottom, voltage, meter } = {}) {
+  const t = diagramText;
+  const p = diagramPath;
+  const branch = (x, y, label) => label
+    ? `<rect x="${x-33}" y="${y-15}" width="66" height="30" rx="4"/>` + t(x,y+5,label)
+    : '';
+  const hasTopSeries = top.length > 1;
+  const firstX = hasTopSeries || bottom ? 111 : 181;
+  const wires = bottom
+    ? p('M42 54 H58 V34 H219 V74 H58 V54 M219 54 H317')
+    : p('M42 54 H317');
+  const power = voltage ? p('M42 54 V111 H169 M192 111 H317 V54 M169 97 V125 M192 104 V118') + t(180,145,voltage) : '';
+  return wires + power + branch(firstX,bottom?34:54,top[0]) +
+    branch(hasTopSeries && bottom ? 270 : 240,54,top[1]) + branch(firstX,74,bottom) +
+    (meter ? '<circle cx="92" cy="54" r="15" fill="#f6faf7" stroke="currentColor" stroke-width="2"/>' + t(92,59,'A') : '');
+}
+
+function markedGraph(xLabel, yLabel, xTicks, yTicks, points) {
+  const t = diagramText;
+  const p = diagramPath;
+  const x = i => 65 + 70*i;
+  const y = i => 116 - 27*i;
+  const data = p('M'+points.map(([a,b])=>`${x(a)} ${y(b)}`).join(' L')) +
+      points.slice(1).map(([a,b])=>`<path d="M${x(a)} 116 V${y(b)} H65" fill="none" stroke="#799388" stroke-dasharray="4 4"/><circle cx="${x(a)}" cy="${y(b)}" r="4"/>`).join('');
+  return p('M65 23 V116 H306') + data + t(322,138,xLabel) + t(37,19,yLabel) +
+    xTicks.map((v,i)=>t(x(i+1),137,v)).join('') + yTicks.map((v,i)=>t(40,y(i+1)+4,v)).join('') + t(51,135,'0');
+}
+
+function addScienceStimuli(index, easy, medium, hard, written) {
+  const t = diagramText;
+  const p = diagramPath;
+  const n = index + 2;
+  const r = 2*n;
+  const current = 2 + index % 4;
+  const duration = 3 + index % 5;
+  const ratio = 2 + index % 3;
+  const series = n + index % 3;
+  const hardVoltage = (3 + index % 4)*(n + series);
+  const signed = index % 2 ? '+' : '−';
+  const particleCount = index + 2;
+  const serial = index + 1;
+  const set = (group, i, ...args) => { group[i] = visualQuestion(group[i], ...args); };
+  const dot = (x,y) => `<circle cx="${x}" cy="${y}" r="4"/>`;
+  const ellipse = (x,y,rx,ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+  const galaxy = (x,y) => ellipse(x,y,21,12) + ellipse(x,y,37,20) + dot(x,y);
+  const pairs = (a,b) => p(`M${a} 86 H${b}`) + dot(a,86) + dot(b,86) + t(a,107,'P') + t(b,107,'Q');
+
+  const charge = index % 2 ? '양전하' : '음전하';
+  const minusArrow = index % 2 ? 'B 쪽' : 'A 쪽';
+  easy[0] = scienceQuestion('하','마찰 전기','마찰 뒤 물체 A가 띠는 전하는?', '',charge,
+    [index%2?'음전하':'양전하','전기적으로 중성','자기장의 N극','자기장의 S극'],
+    `중성 물체가 전자를 ${index%2?'잃으면 양전하':'얻으면 음전하'}를 띱니다.`);
+  set(easy,0,`실험 ${serial}. 처음에 두 물체는 모두 중성이었습니다.`,
+    '<rect x="42" y="50" width="69" height="53" rx="8"/><rect x="249" y="50" width="69" height="53" rx="8"/>' +
+    t(76,82,'A') + t(283,82,'B') + t(180,58,`전자 ${particleCount}개`) +
+    p(index%2?'M117 80 H238 L227 72 M238 80 L227 88':'M240 80 H121 L132 72 M121 80 L132 88'),
+    `전자 ${particleCount}개가 ${minusArrow}으로 이동했습니다.`);
+  const repels = index % 2 === 0;
+  easy[1] = scienceQuestion('하','전하의 상호작용','두 공 사이에 작용하는 힘은?', '',repels?'서로 밀어내는 힘':'서로 끌어당기는 힘',
+    [repels?'서로 끌어당기는 힘':'서로 밀어내는 힘','두 공 사이에는 힘이 없다','왼쪽 공에만 힘이 작용한다','오른쪽 공에만 힘이 작용한다'],
+    `두 공의 전하 종류가 ${repels?'같아 서로 밀어냅니다':'달라 서로 끌어당깁니다'}.`);
+  set(easy,1,`실험 ${serial}. 실에 매단 공의 전하를 확인하세요.`,
+    p('M72 25 H292 M111 25 V63 M251 25 V63') + ellipse(111,87,24,24)+ellipse(251,87,24,24) +
+    t(111,93,signed)+t(251,93,'−'),`왼쪽은 ${signed}전하, 오른쪽은 −전하입니다.`);
+  easy[3] = scienceQuestion('하','우주 팽창','그림에서 점 사이 거리는 어떻게 변했는가?', '', '커졌다',
+    ['줄어들었다','같다','항상 0이다','거리 변화를 알 수 없다'],'모형에서 은하를 나타내는 점 사이 거리가 늘어났습니다.');
+  set(easy,3,`모형 ${serial}. 같은 두 점의 변화를 비교하세요.`,
+    t(80,38,'팽창 전')+t(264,38,'팽창 후')+pairs(59,105)+pairs(214,305),
+    '팽창 후 두 점 사이 선분이 팽창 전보다 길게 그려져 있습니다.');
+  const inside = index % 2 === 0;
+  easy[4] = scienceQuestion('하','은하의 구조','관측 대상 X를 분류한 것은?', '',
+    inside?'우리은하에 속한 천체':'외부 은하',
+    [inside?'외부 은하':'우리은하에 속한 천체','태양계의 행성','지구의 위성','태양계의 중심 별'],
+    inside?'X는 우리은하의 경계 안에 있습니다.':'우리은하 바깥의 별과 기체 집단은 외부 은하입니다.');
+  set(easy,4,`관측 자료 ${serial}. 우리은하의 경계와 X의 위치를 비교하세요.`,
+    ellipse(127,77,90,42)+galaxy(127,77)+(inside?dot(177,84)+t(185,104,'별 X'):galaxy(269,64)+t(269,103,'별·기체 집단 X')) +
+    t(127,139,'우리은하'), `X는 우리은하의 경계 ${inside?'안에 있는 별':'밖에서 별과 기체가 모인 집단'}입니다.`);
+
+  set(medium,0,'회로의 전원과 저항을 확인하세요.',circuitDiagram([`${r} Ω`],{voltage:`${current*r} V`,meter:true}),
+    `전원 ${current*r} V, 저항 ${r} Ω, 직렬 전류계 A.`);
+  const graph = markedGraph('전압 (V)','전류 (A)',[n,2*n,3*n],['0.5','1.0','1.5'],[[0,0],[1,1],[2,2],[3,3]]);
+  set(medium,1,'그래프에서 전압과 전류의 한 쌍을 읽어 보세요.',graph,
+    `전압 ${n}, ${2*n}, ${3*n} V에서 전류는 각각 0.5, 1.0, 1.5 A입니다.`, '그래프에 나타난 저항의 크기는?');
+  set(medium,2,'전원에 연결할 두 저항의 합성 저항을 구하세요.',circuitDiagram([`${r} Ω`,`${n} Ω`]),
+    `${r} Ω과 ${n} Ω 저항이 하나의 경로에 놓여 있습니다.`);
+  set(medium,3,'전력 그래프의 높이와 시간이 나타내는 구간을 읽어 보세요.',
+    p('M64 18 V117 H306')+'<path d="M64 52 H245 V117 H64 Z" fill="#cfe8d8" stroke="currentColor"/>'+
+    t(46,57,10*n)+t(244,136,duration)+t(35,16,'전력 (W)')+t(320,136,'시간 (s)'),
+    `0초부터 ${duration}초까지 소비 전력이 ${10*n} W로 일정합니다.`);
+  set(medium,4,'장치에 걸린 전압과 흐르는 전류를 그림에서 읽으세요.',
+    circuitDiagram(['장치'],{voltage:`${n+1} V`,meter:true})+t(92,27,'2 A'),
+    `장치의 전압은 ${n+1} V이고 전류계는 2 A를 가리킵니다.`);
+  set(medium,5,'풍선 표면의 거리는 그림에 적힌 배율로 늘어났습니다.',
+    pairs(48,109)+pairs(210,309)+t(79,58,`${n+1} cm`)+t(261,58,'? cm')+t(168,87,`×${ratio}`),
+    `팽창 전 PQ는 ${n+1} cm이며, 팽창 후 거리는 ${ratio}배입니다.`);
+  const cloud = (x, y, tight) => Array.from({length:18},(_,i)=>{
+    const radius=(tight?6:11)*Math.sqrt(i);
+    return dot(x+radius*Math.cos(i*2.4),y+radius*Math.sin(i*2.4));
+  }).join('');
+  set(medium,6,`관측 자료 ${serial}. 두 성단에 모인 별의 분포를 비교하세요.`,
+    cloud(94,72,false)+cloud(264,72,true)+t(94,137,'성단 A')+t(264,137,'성단 B'),
+    'A는 별들이 성기고 불규칙하게 퍼져 있고, B는 별들이 둥근 영역에 빽빽이 모여 있습니다.');
+
+  set(hard,0,'회로의 두 가지와 한 줄로 이어진 부분을 구분하세요.',
+    circuitDiagram([`${r} Ω`,`${series} Ω`],{bottom:`${r} Ω`,voltage:`${hardVoltage} V`}),
+    `${r} Ω 두 개를 병렬 연결한 묶음에 ${series} Ω이 직렬로 연결되어 있고, 전원은 ${hardVoltage} V입니다.`);
+  set(hard,1,'전원과 전선은 이상적입니다.',
+    circuitDiagram([`${r} Ω`],{bottom:`${r*ratio} Ω`,voltage:`${2*r*ratio} V`}),
+    `${r} Ω과 ${r*ratio} Ω이 병렬 연결되어 있습니다. 전원은 ${2*r*ratio} V입니다.`);
+  set(hard,2,'두 장치의 작동 시간과 측정값을 그림에서 읽으세요.',
+    '<rect x="22" y="36" width="146" height="78" rx="9"/><rect x="192" y="36" width="146" height="78" rx="9"/>'+
+    t(95,62,'장치 A · 6초')+t(95,91,`${2*n} W`)+t(265,62,'장치 B · 4초')+t(265,91,`${n} V · 3 A`),
+    `A는 ${2*n} W로 6초, B는 ${n} V에서 3 A가 흐르며 4초 동안 작동합니다.`);
+  const leafX = index % 4 < 2 ? 36 : 9;
+  const leaves = (x,w) => p(`M${x-27} 47 H${x+27} M${x} 47 V76 L${x-w} 112 M${x} 76 L${x+w} 112`);
+  set(hard,3,`실험 ${serial}. 이미 대전된 검전기에 막대를 닿지 않게 조금 가까이 했습니다.`,
+    leaves(79,21)+leaves(263,leafX)+t(79,137,'막대 접근 전')+t(263,137,'막대 접근 후')+t(263,34,`${signed}전하 막대`),
+    `${signed}전하 막대가 접근하자 금속박이 ${leafX===36?'더 벌어졌습니다':'조금 오므라들었습니다'}.`);
+  set(hard,4,`실험 ${serial}. 전류의 세기는 ${index%2?'감소':'증가'}시켰습니다. 코일의 자세와 나머지 조건은 같습니다.`,
+    p('M40 53 H325 M40 95 H325')+t(88,39,'조건')+t(204,39,'처음')+t(293,39,'변경 후')+
+    t(89,78,'전류 방향')+t(204,78,'→')+t(293,78,'←')+
+    t(89,121,'자기장 방향')+t(204,121,'→')+t(293,121,'←'),
+    `전류와 자기장의 방향을 모두 뒤집었습니다. 전류의 세기는 ${index%2?'감소':'증가'}시켰습니다.`);
+  const line = (xp,xq,xr,y) => p(`M${xp} ${y} H${xr}`) + dot(xp,y) + dot(xq,y) + dot(xr,y) +
+    t(xp,y+18,'P') + t(xq,y+18,'Q') + t(xr,y+18,'R');
+  const afterQ = 90 + 20*ratio;
+  set(hard,5,'모든 간격은 같은 배율로 늘어났습니다. 그림의 길이 단위는 cm입니다.',
+    t(44,45,'팽창 전')+line(90,110,150,46)+t(98,32,n)+t(148,32,`PR=${3*n}`)+
+    t(45,105,'팽창 후')+line(90,afterQ,90+60*ratio,107)+t((90+afterQ)/2,96,ratio*n)+t(90+40*ratio,96,'?'),
+    `팽창 전 PQ=${n} cm, PR=${3*n} cm입니다. 팽창 후 PQ=${ratio*n} cm입니다.`);
+
+  set(written,3,'그래프에서 한 점의 전압과 전류를 읽으세요.',
+    markedGraph('전압 (V)','전류 (A)',[5*n],['5'],[[0,0],[1,1]]),
+    `전압 ${5*n} V에서 전류는 5 A입니다.`, '저항은 몇 Ω인가?');
+  set(written,4,'전력은 장치가 켜져 있는 동안 일정합니다.',
+    p('M64 18 V117 H306')+'<path d="M64 52 H245 V117 H64 Z" fill="#cfe8d8" stroke="currentColor"/>'+
+    t(45,57,3*n)+t(244,136,'20')+t(35,16,'전력 (W)')+t(320,136,'시간 (s)'),
+    `0초부터 20초까지 소비 전력이 ${3*n} W입니다.`, '사용한 전기 에너지는 몇 J인가?');
 }
 
 function scienceExplanationGraphic(question) {
